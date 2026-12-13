@@ -338,10 +338,10 @@ impl ReleaseOnDrop<'_> {
     /// A lock the store refused isn't released, so a later attempt with this owner keeps the lock.
     async fn acquire(&mut self) -> Result<bool> {
         self.armed = true;
-        let taken = self.lock.acquire().await?;
-        self.armed = taken;
+        let result = self.lock.acquire().await;
+        self.armed = matches!(result, Ok(true));
 
-        Ok(taken)
+        result
     }
 
     fn disarm(mut self) {

@@ -806,6 +806,24 @@ async fn restored_locks_are_released_by_their_owner_token() -> laravel::Result<(
 }
 
 #[tokio::test]
+async fn failed_acquire_in_get_does_not_release_an_existing_lock() -> laravel::Result<()> {
+    app()
+        .scope(async || {
+            let lock = cache::lock("processing", MINUTE)?;
+            assert!(lock.acquire().await?);
+
+            let restored = cache::restore_lock("processing", lock.owner())?;
+            assert!(restored.get(|| async { Ok(()) }).await.is_err());
+            assert!(restored.block(Duration::ZERO).get(|| async { Ok(()) }).await.is_err());
+            tokio::time::sleep(Duration::from_millis(20)).await;
+
+            assert!(lock.is_owned().await?, "a failed acquire released nothing");
+            Ok(())
+        })
+        .await
+}
+
+#[tokio::test]
 async fn lock_names_carry_the_prefix_and_stores_without_locks_fail() -> laravel::Result<()> {
     struct Plain(MemoryStore);
 
